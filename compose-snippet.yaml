@@ -1,0 +1,61 @@
+# ---------------------------------------------------------------------------
+# plex-download-portal — Plex-member-gated download portal in front of Prowlarr.
+# Paste this service block into hosts/docker/docker-compose.yaml (same style as
+# the notes-portal block). Repo dir: ./plex-download-portal/  (mount the script
+# read-only at /app, like notes-portal).
+#
+# IMPORTANT (hardlinks): the portal hardlinks finished files from the download
+# client's completed dir into /userfiles. Hardlinks only work WITHIN the same
+# filesystem, so /userfiles MUST live on the same mount the downloads land on
+# (here: /mnt/14TB1). The portal therefore mounts the SAME media drives at the
+# SAME in-container paths qBittorrent/SABnzbd use (/14TB1 ...), so the
+# `content_path` qBit reports resolves to a real file the portal can see. If
+# the filesystem differs, the code automatically falls back to a copy.
+# ---------------------------------------------------------------------------
+  plex-download-portal:
+    image: python:3.12-slim
+    container_name: plex-download-portal
+    hostname: dlportal.internal
+    command: python -u /app/plex_download_portal.py
+    environment:
+      - APP_SECRET=${DLPORTAL_APP_SECRET}
+      - COOKIE_DOMAIN=.grio.co
+      - COOKIE_NAME=dlportal_session
+      - PUBLIC_URL=https://downloads.grio.co
+      - PORT=8062
+      - ADMIN_PLEX_ID=1382106
+      # --- membership (reuse the existing Tautulli key) ---
+      - TAUTULLI_URL=http://tautulli:8181/tautulli
+      - TAUTULLI_KEY=${HOMEPAGE_VAR_TAUTULLI_KEY}
+      # --- Prowlarr (search + grab) ---
+      - PROWLARR_URL=http://prowlarr:9696
+      - PROWLARR_KEY=${DLPORTAL_PROWLARR_KEY}
+      # --- download clients (for completion polling + direct-add fallback) ---
+      - QBIT_URL=http://qbittorrent:8080
+      - QBIT_USER=${DLPORTAL_QBIT_USER}
+      - QBIT_PASS=${DLPORTAL_QBIT_PASS}
+      - SAB_URL=http://sabnzbd:8081
+      - SAB_KEY=${DLPORTAL_SAB_KEY}
+      # --- policy ---
+      - QUOTA_GB=10
+      - RETENTION_DAYS=14
+      - REQUIRE_APPROVAL=true
+      # --- admin notifications ---
+      - DISCORD_ADMIN_WEBHOOK=${DLPORTAL_DISCORD_ADMIN_WEBHOOK}
+      # --- storage ---
+      - DATA_DIR=/data
+      - USER_FILES_DIR=/userfiles
+    volumes:
+      - ./plex-download-portal:/app:ro          # the script (read-only, like notes-portal)
+      - ./plex-download-portal-data:/data        # sqlite db
+      # per-user served files — MUST be on the same fs as the downloads (14TB1) for hardlinks:
+      - /mnt/14TB1/dlportal-userfiles:/userfiles
+      # the download drives, mounted at the SAME paths qBit/SAB use, so completed
+      # `content_path`/`storage` values resolve to real files inside this container:
+      - /mnt/14TB1:/14TB1
+      - /mnt/14TB2:/14TB2
+      - /mnt/12TB1:/12TB1
+      - /mnt/8TB1:/8TB1
+    ports:
+      - 8062:8062            # optional; NPM proxies downloads.grio.co → this. Drop if proxied via the docker network.
+    restart: unless-stopped
