@@ -10,7 +10,8 @@ Step-by-step to wire `plex-download-portal` into `hosts/docker/` alongside
 ```
 hosts/docker/
   plex-download-portal/
-    plex_download_portal.py      # this service (mounted read-only at /app)
+    plex_download_portal.py      # thin entrypoint (mounted read-only at /app)
+    plex_download_portal/        # the package: config, auth, prowlarr, quota, handlers, ...
   plex-download-portal-data/     # created on first run (sqlite db)
 ```
 
