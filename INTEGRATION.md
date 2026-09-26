@@ -10,7 +10,8 @@ Step-by-step to wire `plex-download-portal` into `hosts/docker/` alongside
 ```
 hosts/docker/
   plex-download-portal/
-    plex_download_portal.py      # this service (mounted read-only at /app)
+    plex_download_portal.py      # thin entrypoint (mounted read-only at /app)
+    plex_download_portal/        # the package: config, auth, prowlarr, quota, handlers, ...
   plex-download-portal-data/     # created on first run (sqlite db)
 ```
 
@@ -53,7 +54,7 @@ Paste the block from **`compose-snippet.yaml`** into
 `hosts/docker/docker-compose.yaml` (next to notes-portal). Key points already
 baked into that block:
 
-* `image: python:3.12-slim`, `command: python -u /app/plex_download_portal.py`
+* `image: python:3.12.14-slim` (pinned), `command: python -u /app/plex_download_portal.py`, plus a `healthcheck` on `GET /healthz`
 * `./plex-download-portal:/app:ro` and `./plex-download-portal-data:/data`
 * **Userfiles on the same fs as downloads** for hardlinks:
   `/mnt/14TB1/dlportal-userfiles:/userfiles`
